@@ -1,0 +1,18 @@
+@model AuditViewModel
+@{ ViewData["Title"] = "Audit log"; }
+<section class="card">
+    <form method="get" asp-action="Audit" class="filters">
+        <label>Action <input name="action" value="@Model.Action" placeholder="e.g. LoginFailed, UserUpdated" /></label>
+        <div class="end"><button class="btn btn-primary">Filter</button></div>
+    </form>
+</section>
+<section class="card flush"><div class="table-wrap"><table class="table">
+    <thead><tr><th>When</th><th>User</th><th>Action</th><th>Entity</th><th>Details</th><th>IP</th></tr></thead>
+    <tbody>
+    @foreach (var a in Model.Result.Items)
+    {
+        <tr><td>@a.CreatedAt.Utc()</td><td>@(a.UserName ?? "-")</td><td>@a.Action</td><td>@a.EntityType @a.EntityId</td><td>@a.Details</td><td>@a.IpAddress</td></tr>
+    }
+    </tbody></table></div>
+    <div class="row between pad"><span class="muted">@Model.Result.Total entries</span><partial name="_Pager" model="(Model.Result.Page, Model.Result.TotalPages)" /></div>
+</section>

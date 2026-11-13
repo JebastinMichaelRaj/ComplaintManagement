@@ -1,0 +1,34 @@
+@model DashboardViewModel
+@{ ViewData["Title"] = "Dashboard"; var k = Model.Summary.Kpis; }
+<div id="dashboard" data-refresh-seconds="15">
+    <div class="row between">
+        <p class="muted">Live view · refreshes every 15 s · <span id="updated-at">loaded @DateTime.UtcNow.ToString("HH:mm:ss") UTC</span></p>
+        <div class="row">
+            @if (Model.IsManager)
+            {
+                <form asp-controller="Complaints" asp-action="SlaSweep" method="post"><button class="btn btn-sm" data-confirm="Escalate every overdue open complaint now?">Run SLA sweep</button></form>
+            }
+            <a class="btn btn-sm btn-primary" asp-controller="Complaints" asp-action="Create">+ Log a complaint</a>
+        </div>
+    </div>
+
+    <div class="kpis">
+        <a class="kpi" asp-controller="Complaints" asp-action="Index" asp-route-openOnly="true"><span class="kpi-v" data-kpi="openCount">@k.OpenCount</span><span class="kpi-l">Open complaints</span></a>
+        <a class="kpi" asp-controller="Complaints" asp-action="Index"><span class="kpi-v" data-kpi="newToday">@k.NewToday</span><span class="kpi-l">New today</span></a>
+        <a class="kpi kpi-warn" asp-controller="Complaints" asp-action="Index" asp-route-onlyOverdue="true"><span class="kpi-v" data-kpi="overdueCount">@k.OverdueCount</span><span class="kpi-l">SLA overdue</span></a>
+        <a class="kpi kpi-warn" asp-controller="Complaints" asp-action="Index" asp-route-status="Escalated"><span class="kpi-v" data-kpi="escalatedCount">@k.EscalatedCount</span><span class="kpi-l">Escalated</span></a>
+        <a class="kpi" asp-controller="Complaints" asp-action="Index" asp-route-unassigned="true" asp-route-openOnly="true"><span class="kpi-v" data-kpi="unassignedCount">@k.UnassignedCount</span><span class="kpi-l">Unassigned</span></a>
+        <a class="kpi kpi-ai" asp-controller="AiSuggestions" asp-action="Index"><span class="kpi-v" data-kpi="pendingAiReview">@k.PendingAiReview</span><span class="kpi-l">AI awaiting review</span></a>
+        <div class="kpi"><span class="kpi-v" data-kpi="avgResolutionHours" data-decimals="1">@k.AvgResolutionHours.ToString("0.0")</span><span class="kpi-l">Avg hours to resolve (30 d)</span></div>
+        <div class="kpi"><span class="kpi-v" data-kpi="avgSatisfaction" data-decimals="1">@k.AvgSatisfaction.ToString("0.0")</span><span class="kpi-l">Avg satisfaction (of 5)</span></div>
+    </div>
+
+    <div class="grid2">
+        <section class="card"><h3>By status</h3><div id="chart-status" class="bars"></div></section>
+        <section class="card"><h3>Open by priority</h3><div id="chart-priority" class="bars"></div></section>
+        <section class="card"><h3>Open by sentiment</h3><div id="chart-sentiment" class="bars"></div></section>
+        <section class="card"><h3>Last 14 days</h3><div id="chart-trend" class="trend"></div>
+            <div class="legend"><span class="dot dot-created"></span> Received <span class="dot dot-resolved"></span> Resolved</div></section>
+    </div>
+</div>
+@section Scripts { <script src="~/js/dashboard.js" asp-append-version="true"></script> }

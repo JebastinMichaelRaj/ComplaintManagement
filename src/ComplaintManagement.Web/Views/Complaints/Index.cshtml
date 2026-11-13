@@ -1,0 +1,83 @@
+@model ComplaintListViewModel
+@{ ViewData["Title"] = Model.Mine ? "My complaints" : "Complaints"; var f = Model.Criteria; }
+<section class="card">
+    <form asp-controller="Complaints" asp-action="Index" method="get" class="filters">
+        <input type="hidden" name="mine" value="@(Model.Mine ? "true" : "false")" />
+        <label class="grow">Search<input type="search" name="Search" value="@f.Search" placeholder="Tracking no., name, email, subject, text" maxlength="200" /></label>
+        <label>Status
+            <select name="Status"><option value="">Any</option>
+                @foreach (var s in Enum.GetValues<ComplaintStatus>()) { <option value="@s" selected="@(f.Status == s)">@s.Pretty()</option> }</select></label>
+        <label>Priority
+            <select name="Priority"><option value="">Any</option>
+                @foreach (var p in Enum.GetValues<ComplaintPriority>()) { <option value="@p" selected="@(f.Priority == p)">@p</option> }</select></label>
+        <label>Category
+            <select name="CategoryId"><option value="">Any</option>
+                @foreach (var c in Model.Categories) { <option value="@c.CategoryId" selected="@(f.CategoryId == c.CategoryId)">@c.Name</option> }</select></label>
+        <label>Team
+            <select name="TeamId"><option value="">Any</option>
+                @foreach (var t in Model.Teams) { <option value="@t.TeamId" selected="@(f.TeamId == t.TeamId)">@t.Name</option> }</select></label>
+        <label>Sentiment
+            <select name="Sentiment"><option value="">Any</option>
+                @foreach (var s in Enum.GetValues<SentimentKind>()) { <option value="@s" selected="@(f.Sentiment == s)">@s</option> }</select></label>
+        <label>From<input type="date" name="FromDate" value="@f.FromDate?.ToString("yyyy-MM-dd")" /></label>
+        <label>To<input type="date" name="ToDate" value="@f.ToDate?.ToString("yyyy-MM-dd")" /></label>
+        <label>Sort
+            <select name="SortBy">
+                @foreach (var s in new[] { "CreatedAt", "Priority", "SlaDueAt", "Status" }) { <option value="@s" selected="@(f.SortBy == s)">@s.Pretty()</option> }</select></label>
+        <label>Order
+            <select name="SortDir"><option value="DESC" selected="@(f.SortDir == "DESC")">Newest / highest first</option><option value="ASC" selected="@(f.SortDir == "ASC")">Oldest / lowest first</option></select></label>
+        <div class="checks">
+            <label class="check"><input type="checkbox" name="OpenOnly" value="true" checked="@f.OpenOnly" /> Open only</label>
+            <label class="check"><input type="checkbox" name="OnlyOverdue" value="true" checked="@f.OnlyOverdue" /> SLA overdue</label>
+            <label class="check"><input type="checkbox" name="Unassigned" value="true" checked="@f.Unassigned" /> Unassigned</label>
+        </div>
+        <div class="end row"><button class="btn btn-primary">Apply</button><a class="btn btn-ghost" asp-action="Index">Reset</a>
+            @if (Model.IsManager) { <a class="btn" asp-action="ExportCsv" asp-all-route-data="@(Context.Request.Query.ToDictionary(q => q.Key, q => (string?)q.Value.ToString()))">Export CSV</a> }</div>
+    </form>
+</section>
+
+@if (Model.IsManager)
+{
+    <form id="bulk-form" asp-controller="Complaints" asp-action="Bulk" method="post" class="card bulkbar">
+        <input type="hidden" name="returnQuery" value="@Context.Request.QueryString.Value" />
+        <strong>Bulk actions</strong> <span class="muted"><span id="selected-count">0</span> selected</span>
+        <select name="action" id="bulk-action">
+            <option value="">Choose…</option><option value="assign">Assign to…</option><option value="status">Change status to…</option>
+            @if (Model.AiConfigured) { <option value="analyze">Queue AI analysis</option> }
+        </select>
+        <select name="assigneeId" class="bulk-opt" data-for="assign">@foreach (var u in Model.Users) { <option value="@u.UserId">@u.DisplayName (@u.RoleName)</option> }</select>
+        <select name="status" class="bulk-opt" data-for="status">@foreach (var s in new[] { ComplaintStatus.Triaged, ComplaintStatus.InProgress, ComplaintStatus.PendingCustomer, ComplaintStatus.Closed }) { <option value="@s">@s.Pretty()</option> }</select>
+        <input name="note" class="bulk-opt" data-for="status" placeholder="Note (required to close)" maxlength="500" />
+        <button class="btn btn-primary" data-confirm="Apply this action to all selected complaints?">Apply</button>
+    </form>
+}
+
+<section class="card flush">
+    <div class="table-wrap">
+    <table class="table">
+        <thead><tr>
+            @if (Model.IsManager) { <th class="chk"><input type="checkbox" data-check-all aria-label="Select all" /></th> }
+            <th>Tracking</th><th>Subject</th><th>Customer</th><th>Status</th><th>Priority</th><th>Sentiment</th><th>Category</th><th>Team / owner</th><th>SLA due</th>
+        </tr></thead>
+        <tbody>
+        @foreach (var c in Model.Result.Items)
+        {
+            <tr class="@(c.IsOverdue ? "overdue" : "")">
+                @if (Model.IsManager) { <td class="chk"><input type="checkbox" name="ids" value="@c.ComplaintId" form="bulk-form" data-row-check aria-label="Select @c.TrackingNumber" /></td> }
+                <td><a asp-action="Details" asp-route-id="@c.ComplaintId">@c.TrackingNumber</a></td>
+                <td class="subject">@c.Subject</td>
+                <td>@c.CustomerName</td>
+                <td><partial name="_StatusBadge" model="c.Status" />@if (c.EscalationLevel > 0) { <span class="chip chip-warn">L@(c.EscalationLevel)</span> }</td>
+                <td><partial name="_PriorityBadge" model="c.Priority" /></td>
+                <td><span class="@ViewHelpers.SentimentCss(c.Sentiment)">@(c.Sentiment?.ToString() ?? "-")</span></td>
+                <td>@(c.CategoryName ?? "-")</td>
+                <td>@(c.TeamName ?? "-")<br /><small class="muted">@(c.AssignedUserName ?? "unassigned")</small></td>
+                <td class="@(c.IsOverdue ? "text-bad" : "")">@c.SlaDueAt.Utc()</td>
+            </tr>
+        }
+        @if (!Model.Result.Items.Any()) { <tr><td colspan="10" class="muted center">No complaints match these filters.</td></tr> }
+        </tbody>
+    </table>
+    </div>
+    <div class="row between pad"><span class="muted">@Model.Result.Total result(s)</span><partial name="_Pager" model="(Model.Result.Page, Model.Result.TotalPages)" /></div>
+</section>

@@ -1,0 +1,22 @@
+@model ComplaintFormViewModel
+@{ ViewData["Title"] = "Log a complaint"; }
+<div class="card narrow-lg">
+    <p class="muted">Use this form for complaints received by phone, email or chat. Routing runs automatically; AI analysis is queued when Qwen is configured.</p>
+    <form asp-controller="Complaints" asp-action="Create" method="post" class="stack">
+        <div asp-validation-summary="All" class="alert alert-err"></div>
+        <div class="grid2">
+            <label>Customer name <input asp-for="CustomerName" required maxlength="120" /></label>
+            <label>Customer email <input asp-for="CustomerEmail" type="email" required maxlength="256" /></label>
+        </div>
+        <div class="grid3">
+            <label>Phone <input asp-for="CustomerPhone" maxlength="40" /></label>
+            <label>Channel <select asp-for="Channel"><option>Phone</option><option>Email</option><option>Chat</option><option>Web</option></select></label>
+            <label>Priority <select asp-for="Priority" asp-items="@(Enum.GetValues<ComplaintPriority>().Select(p => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(p.ToString(), p.ToString())))"></select></label>
+        </div>
+        <label>Category (leave empty to let AI suggest one)
+            <select asp-for="CategoryId"><option value="">Uncategorised</option>@foreach (var c in Model.Categories) { <option value="@c.CategoryId">@c.Name</option> }</select></label>
+        <label>Subject <input asp-for="Subject" required maxlength="200" /></label>
+        <label>Description <textarea asp-for="Description" rows="7" required maxlength="4000"></textarea></label>
+        <button class="btn btn-primary">Create complaint</button>
+    </form>
+</div>

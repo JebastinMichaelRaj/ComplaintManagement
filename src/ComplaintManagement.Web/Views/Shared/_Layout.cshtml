@@ -1,0 +1,78 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    var authed = User.Identity?.IsAuthenticated == true;
+    var isManager = User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.Supervisor);
+    var isAdmin = User.IsInRole(RoleNames.Admin);
+    var title = ViewData["Title"] as string ?? "Complaint Management";
+    string Active(string controller) => string.Equals((string?)ViewContext.RouteData.Values["controller"], controller, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken" />
+    <title>@title · Complaint Management</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="@(authed ? "app" : "public")">
+@if (authed)
+{
+    <aside class="sidebar" id="sidebar">
+        <div class="brand"><span class="logo">C</span> Complaints</div>
+        <nav>
+            <a class="@Active("Home")" asp-controller="Home" asp-action="Index">Dashboard</a>
+            <a class="@Active("Complaints")" asp-controller="Complaints" asp-action="Index">All complaints</a>
+            <a asp-controller="Complaints" asp-action="Index" asp-route-mine="true">My complaints</a>
+            <a asp-controller="Complaints" asp-action="Create">+ Log a complaint</a>
+            @if (isManager)
+            {
+                <div class="nav-title">Management</div>
+                <a class="@Active("AiSuggestions")" asp-controller="AiSuggestions" asp-action="Index">AI review</a>
+                <a class="@Active("Reports")" asp-controller="Reports" asp-action="Index">Reports</a>
+                <a asp-controller="Admin" asp-action="AiLog">AI request log</a>
+            }
+            @if (isAdmin)
+            {
+                <div class="nav-title">Administration</div>
+                <a class="@Active("Users")" asp-controller="Users" asp-action="Index">Users</a>
+                <a asp-controller="Admin" asp-action="Routing">Categories &amp; routing</a>
+                <a asp-controller="Admin" asp-action="Audit">Audit log</a>
+            }
+            <div class="nav-title">Customers</div>
+            <a asp-controller="Public" asp-action="Submit" target="_blank" rel="noopener">Public complaint form</a>
+        </nav>
+    </aside>
+    <div class="main">
+        <header class="topbar">
+            <button type="button" class="icon-btn" id="menu-toggle" aria-label="Toggle menu">&#9776;</button>
+            <h1>@title</h1>
+            <div class="spacer"></div>
+            <span class="who">@User.Identity!.Name <small>(@User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value)</small></span>
+            <form asp-controller="Account" asp-action="Logout" method="post"><button class="btn btn-sm btn-ghost">Sign out</button></form>
+        </header>
+        <main class="content">
+            <partial name="_Flash" />
+            @RenderBody()
+        </main>
+    </div>
+}
+else
+{
+    <header class="public-bar">
+        <a class="brand" asp-controller="Public" asp-action="Submit"><span class="logo">C</span> Customer Care</a>
+        <nav>
+            <a asp-controller="Public" asp-action="Submit">Submit a complaint</a>
+            <a asp-controller="Public" asp-action="Track">Track a complaint</a>
+            <a asp-controller="Account" asp-action="Login">Staff sign in</a>
+        </nav>
+    </header>
+    <main class="public-content">
+        <partial name="_Flash" />
+        @RenderBody()
+    </main>
+}
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

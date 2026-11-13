@@ -1,0 +1,28 @@
+@model ReportsViewModel
+@{ ViewData["Title"] = "Reports & analytics"; }
+<section class="card">
+    <form method="get" asp-action="Index" class="filters">
+        <label>From <input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" /></label>
+        <label>To <input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" /></label>
+        <div class="end row"><button class="btn btn-primary">Run</button>
+            <a class="btn" asp-controller="Complaints" asp-action="ExportCsv" asp-route-FromDate="@Model.From.ToString("yyyy-MM-dd")" asp-route-ToDate="@Model.To.AddDays(1).ToString("yyyy-MM-dd")">Export complaints CSV</a></div>
+    </form>
+</section>
+<section class="card flush"><h3 class="pad">By category</h3><div class="table-wrap"><table class="table">
+    <thead><tr><th>Category</th><th>Complaints</th><th>Resolved</th><th>Avg hours to resolve</th><th>Avg satisfaction</th><th>Negative sentiment</th></tr></thead><tbody>
+    @foreach (var r in Model.Categories) { <tr><td>@r.Category</td><td>@r.Total</td><td>@r.Resolved</td><td>@r.AvgResolutionHours.ToString("0.0")</td><td>@r.AvgSatisfaction.ToString("0.0")</td><td>@r.NegativeCount</td></tr> }
+    </tbody></table></div></section>
+<section class="card flush"><h3 class="pad">Agent performance</h3><div class="table-wrap"><table class="table">
+    <thead><tr><th>Agent</th><th>Team</th><th>Open</th><th>Resolved in period</th><th>Avg hours to resolve</th><th>Overdue open</th><th>Avg satisfaction</th></tr></thead><tbody>
+    @foreach (var r in Model.Agents) { <tr><td>@r.Agent</td><td>@r.Team</td><td>@r.OpenAssigned</td><td>@r.ResolvedInPeriod</td><td>@r.AvgResolutionHours.ToString("0.0")</td><td>@r.OverdueOpen</td><td>@r.AvgSatisfaction.ToString("0.0")</td></tr> }
+    </tbody></table></div></section>
+<section class="card flush"><h3 class="pad">AI effectiveness (feedback loop)</h3>
+    <p class="pad muted">Approval and edit rates show how far reviewers trust the model; satisfaction is measured on resolved complaints whose AI suggestion was used.</p>
+    <div class="table-wrap"><table class="table">
+    <thead><tr><th>Suggestion type</th><th>Generated</th><th>Approved as-is</th><th>Approved with edits</th><th>Rejected</th><th>Pending</th><th>Avg satisfaction</th></tr></thead><tbody>
+    @foreach (var r in Model.Ai.ByType) { <tr><td>@r.Type.Pretty()</td><td>@r.Generated</td><td>@r.Approved</td><td>@r.Edited</td><td>@r.Rejected</td><td>@r.Pending</td><td>@r.AvgSatisfaction.ToString("0.0")</td></tr> }
+    </tbody></table></div>
+    <div class="table-wrap"><table class="table">
+    <thead><tr><th>Qwen operation</th><th>Calls</th><th>Success</th><th>Invalid answers</th><th>Failed</th><th>Avg ms</th><th>Tokens in</th><th>Tokens out</th></tr></thead><tbody>
+    @foreach (var r in Model.Ai.Calls) { <tr><td>@r.Operation</td><td>@r.Calls</td><td>@r.Success</td><td>@r.InvalidResponse</td><td>@r.Failed</td><td>@r.AvgDurationMs</td><td>@r.PromptTokens</td><td>@r.CompletionTokens</td></tr> }
+    </tbody></table></div></section>

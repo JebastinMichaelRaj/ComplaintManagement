@@ -1,0 +1,23 @@
+@model SuggestionListViewModel
+@{ ViewData["Title"] = "AI suggestion review"; }
+<section class="card">
+    <form method="get" asp-action="Index" class="filters">
+        <label>Status
+            <select name="status"><option value="">All</option>
+                @foreach (var s in Enum.GetValues<SuggestionStatus>()) { <option value="@s" selected="@(Model.Status == s)">@s</option> }</select></label>
+        <label>Type
+            <select name="type"><option value="">All</option>
+                @foreach (var t in Enum.GetValues<SuggestionType>()) { <option value="@t" selected="@(Model.Type == t)">@t.Pretty()</option> }</select></label>
+        <div class="end"><button class="btn btn-primary">Filter</button></div>
+    </form>
+    <p class="muted">Nothing here affects a complaint until you approve it. Edit text or classification first if the model got it slightly wrong - your edits are recorded and fed back into future drafts once the case ends well.</p>
+</section>
+@foreach (var s in Model.Result.Items)
+{
+    <section class="card">
+        <div class="row between"><a asp-controller="Complaints" asp-action="Details" asp-route-id="@s.ComplaintId"><strong>@s.TrackingNumber</strong> - @s.ComplaintSubject</a></div>
+        <partial name="_SuggestionReview" model="s" view-data="@(new ViewDataDictionary(ViewData) { { "Categories", Model.Categories }, { "ReturnTo", Context.Request.Path + Context.Request.QueryString } })" />
+    </section>
+}
+@if (!Model.Result.Items.Any()) { <section class="card"><p class="muted center">Nothing to review.</p></section> }
+<partial name="_Pager" model="(Model.Result.Page, Model.Result.TotalPages)" />

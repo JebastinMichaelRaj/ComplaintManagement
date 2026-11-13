@@ -1,0 +1,9 @@
+@model (int Page, int TotalPages)
+@if (Model.TotalPages > 1)
+{
+    <div class="pager">
+        @if (Model.Page > 1) { <a href="@ViewHelpers.PageUrl(Context.Request, Model.Page - 1)">&laquo; Prev</a> }
+        <span>Page @Model.Page of @Model.TotalPages</span>
+        @if (Model.Page < Model.TotalPages) { <a href="@ViewHelpers.PageUrl(Context.Request, Model.Page + 1)">Next &raquo;</a> }
+    </div>
+}

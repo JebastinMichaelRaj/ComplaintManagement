@@ -1,0 +1,18 @@
+@model List<TimelineItem>
+@if (Model.Count == 0) { <p class="muted">No activity yet.</p> }
+<ol class="timeline">
+@foreach (var t in Model)
+{
+    var kind = t.ItemType == "Message" ? "msg-" + (t.Direction ?? "").ToLowerInvariant() : "event";
+    <li class="@kind">
+        <div class="tl-head">
+            <strong>@(t.ItemType == "Message" ? (t.Direction == "Inbound" ? "Customer" : t.Direction == "Outbound" ? "Reply to customer" : "Internal note") : t.Title.Pretty())</strong>
+            @if (!string.IsNullOrEmpty(t.Actor)) { <span class="muted"> · @t.Actor</span> }
+            @if (t.FromStatus != null && t.ToStatus != null && t.FromStatus != t.ToStatus) { <span class="muted"> · @t.FromStatus.Pretty() → @t.ToStatus.Pretty()</span> }
+            @if (t.AiSuggestionId != null) { <span class="chip">AI-assisted</span> }
+            <time class="muted">@t.CreatedAt.Utc()</time>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(t.Body)) { <div class="tl-body">@t.Body</div> }
+    </li>
+}
+</ol>

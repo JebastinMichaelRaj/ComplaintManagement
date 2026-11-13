@@ -1,0 +1,28 @@
+@model AiLogViewModel
+@{ ViewData["Title"] = "AI request log"; }
+<section class="card">
+    <form method="get" asp-action="AiLog" class="filters">
+        <label>Operation <select name="operation"><option value="">All</option>
+            <option value="Analysis" selected="@(Model.Operation == "Analysis")">Analysis</option><option value="ResponseDraft" selected="@(Model.Operation == "ResponseDraft")">ResponseDraft</option></select></label>
+        <label>Outcome <select name="outcome"><option value="">All</option>
+            @foreach (var o in new[] { "Success", "InvalidResponse", "Failed" }) { <option value="@o" selected="@(Model.Outcome == o)">@o</option> }</select></label>
+        <div class="end"><button class="btn btn-primary">Filter</button></div>
+    </form>
+    <p class="muted">Every call to Qwen is recorded here with the exact prompt and answer. Click a row to expand the payloads.</p>
+</section>
+<section class="card flush"><div class="table-wrap"><table class="table">
+    <thead><tr><th>When</th><th>Operation</th><th>Model</th><th>Prompt</th><th>By</th><th>Complaint</th><th>Outcome</th><th>ms</th><th>Tokens in/out</th></tr></thead>
+    <tbody>
+    @foreach (var l in Model.Result.Items)
+    {
+        <tr><td>@l.CreatedAt.Utc()</td><td>@l.Operation</td><td>@l.Model</td><td>@l.PromptVersion</td><td>@l.UserName</td>
+            <td>@if (l.ComplaintId != null) { <a asp-controller="Complaints" asp-action="Details" asp-route-id="@l.ComplaintId">#@l.ComplaintId</a> }</td>
+            <td><span class="chip @(l.Outcome == "Success" ? "chip-approved" : "chip-rejected")">@l.Outcome</span></td>
+            <td>@l.DurationMs</td><td>@l.PromptTokens / @l.CompletionTokens</td></tr>
+        <tr class="detail-row"><td colspan="9">
+            <details><summary>Request / response @(l.ErrorMessage != null ? "· " + l.ErrorMessage : "")</summary>
+                <h4>Request</h4><pre>@l.RequestPayload</pre><h4>Response</h4><pre>@l.ResponsePayload</pre></details></td></tr>
+    }
+    </tbody></table></div>
+    <div class="row between pad"><span class="muted">@Model.Result.Total entries</span><partial name="_Pager" model="(Model.Result.Page, Model.Result.TotalPages)" /></div>
+</section>

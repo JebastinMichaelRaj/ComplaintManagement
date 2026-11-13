@@ -1,0 +1,25 @@
+@model ComplaintFormViewModel
+@{ ViewData["Title"] = "Submit a complaint"; }
+<div class="card narrow-lg">
+    <h2>Tell us what went wrong</h2>
+    <p class="muted">We read every complaint. You will get a tracking number to follow progress and reply to us.</p>
+    <form asp-controller="Public" asp-action="Submit" method="post" class="stack">
+        <div asp-validation-summary="All" class="alert alert-err"></div>
+        <div class="grid2">
+            <label>Your name <input asp-for="CustomerName" maxlength="120" required /></label>
+            <label>Email <input asp-for="CustomerEmail" type="email" maxlength="256" required /></label>
+        </div>
+        <div class="grid2">
+            <label>Phone (optional) <input asp-for="CustomerPhone" maxlength="40" /></label>
+            <label>Topic (optional)
+                <select asp-for="CategoryId">
+                    <option value="">Not sure</option>
+                    @foreach (var c in Model.Categories) { <option value="@c.CategoryId">@c.Name</option> }
+                </select></label>
+        </div>
+        <label>Subject <input asp-for="Subject" maxlength="200" required /></label>
+        <label>What happened? <textarea asp-for="Description" rows="7" maxlength="4000" required></textarea></label>
+        <div class="hp" aria-hidden="true"><label>Website <input asp-for="Website" tabindex="-1" autocomplete="off" /></label></div>
+        <button class="btn btn-primary">Submit complaint</button>
+    </form>
+</div>

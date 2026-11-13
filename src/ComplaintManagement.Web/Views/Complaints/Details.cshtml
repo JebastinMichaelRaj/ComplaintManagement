@@ -1,0 +1,146 @@
+@model ComplaintDetailsViewModel
+@{
+    var c = Model.Complaint;
+    ViewData["Title"] = c.TrackingNumber;
+    var open = c.Status is not (ComplaintStatus.Resolved or ComplaintStatus.Closed);
+    var approvedReplies = Model.Suggestions.Where(s => s.Type == SuggestionType.Response && s.Status == SuggestionStatus.Approved).ToList();
+}
+<div class="row between">
+    <div>
+        <h2 class="plain">@c.Subject</h2>
+        <div class="row">
+            <partial name="_StatusBadge" model="c.Status" /><partial name="_PriorityBadge" model="c.Priority" />
+            <span class="@ViewHelpers.SentimentCss(c.Sentiment)">@(c.Sentiment?.ToString() ?? "No sentiment")</span>
+            @if (c.EscalationLevel > 0) { <span class="chip chip-warn">Escalation level @c.EscalationLevel</span> }
+            @if (c.IsOverdue) { <span class="chip chip-bad">SLA overdue</span> }
+        </div>
+    </div>
+    <div class="row">
+        @if (Model.IsAdmin)
+        {
+            <form asp-action="Delete" asp-route-id="@c.ComplaintId" method="post"><button class="btn btn-sm btn-danger" data-confirm="Delete this complaint? It is hidden from all views but kept in the audit trail.">Delete</button></form>
+        }
+        <a class="btn btn-sm" asp-action="Index">&laquo; Back</a>
+    </div>
+</div>
+
+<div class="split">
+<div class="col-main">
+    <section class="card">
+        <dl class="facts">
+            <div><dt>Customer</dt><dd>@c.CustomerName · <a href="mailto:@c.CustomerEmail">@c.CustomerEmail</a>@if (!string.IsNullOrEmpty(c.CustomerPhone)) { <text> · @c.CustomerPhone</text> }</dd></div>
+            <div><dt>Channel</dt><dd>@c.Channel</dd></div>
+            <div><dt>Category</dt><dd>@(c.CategoryName ?? "Uncategorised") @if (c.CategorySource != null) { <span class="chip">@c.CategorySource</span> }</dd></div>
+            <div><dt>Team / owner</dt><dd>@(c.TeamName ?? "-") / @(c.AssignedUserName ?? "unassigned")</dd></div>
+            <div><dt>Received</dt><dd>@c.CreatedAt.Utc()</dd></div>
+            <div><dt>SLA due</dt><dd class="@(c.IsOverdue ? "text-bad" : "")">@c.SlaDueAt.Utc()</dd></div>
+        </dl>
+        <h3>Complaint</h3>
+        <div class="pre">@c.Description</div>
+        @if (!string.IsNullOrEmpty(c.ResolutionSummary))
+        {
+            <div class="alert alert-ok"><strong>Resolution (@c.ResolutionOutcome):</strong> @c.ResolutionSummary
+                @if (c.SatisfactionRating != null) { <div>Customer rating: <strong>@c.SatisfactionRating / 5</strong> @c.SatisfactionComment</div> }</div>
+        }
+    </section>
+
+    <section class="card">
+        <h3>Timeline &amp; communication history</h3>
+        <partial name="_Timeline" model="Model.Timeline" />
+        @if (Model.CanAct && c.Status != ComplaintStatus.Closed)
+        {
+            <form asp-action="Reply" asp-route-id="@c.ComplaintId" method="post" class="stack reply">
+                @if (approvedReplies.Count > 0)
+                {
+                    <label>Start from an approved AI reply
+                        <select id="ai-reply-picker">
+                            <option value="">- none -</option>
+                            @foreach (var s in approvedReplies) { <option value="@s.SuggestionId" data-text="@s.EffectiveContent">AI reply #@s.SuggestionId@(s.EditedContent != null ? " (edited)" : "")</option> }
+                        </select></label>
+                }
+                <input type="hidden" name="suggestionId" id="reply-suggestion-id" />
+                <label>Message <textarea name="body" id="reply-body" rows="4" maxlength="4000" required></textarea></label>
+                <div class="row">
+                    <button class="btn btn-primary" name="internalNote" value="false">Send reply to customer</button>
+                    <button class="btn" name="internalNote" value="true">Save as internal note</button>
+                </div>
+            </form>
+        }
+    </section>
+</div>
+
+<div class="col-side">
+@if (Model.CanAct && open)
+{
+    <section class="card">
+        <h3>Workflow</h3>
+        <div class="row wrap">
+            <form asp-action="Claim" asp-route-id="@c.ComplaintId" method="post"><button class="btn btn-sm">@(c.AssignedUserId == null ? "Claim" : "Take over")</button></form>
+        </div>
+        <form asp-action="Transition" asp-route-id="@c.ComplaintId" method="post" class="stack">
+            <label>Move to
+                <select name="to">@foreach (var s in Model.NextStatuses) { <option value="@s">@s.Pretty()</option> }</select></label>
+            <label>Note (required to close or reopen)<input name="note" maxlength="1000" /></label>
+            <button class="btn btn-sm">Change status</button>
+        </form>
+        @if (Model.IsManager)
+        {
+            <form asp-action="Assign" asp-route-id="@c.ComplaintId" method="post" class="stack">
+                <label>Assign to
+                    <select name="assigneeId">@foreach (var u in Model.Users) { <option value="@u.UserId" selected="@(u.UserId == c.AssignedUserId)">@u.DisplayName (@u.TeamName)</option> }</select></label>
+                <button class="btn btn-sm">Assign</button>
+            </form>
+        }
+        @if (c.Status is ComplaintStatus.New or ComplaintStatus.Triaged or ComplaintStatus.Assigned or ComplaintStatus.InProgress)
+        {
+            <form asp-action="Escalate" asp-route-id="@c.ComplaintId" method="post" class="stack">
+                <label>Escalate - reason<input name="reason" required maxlength="1000" /></label>
+                <button class="btn btn-sm btn-danger" data-confirm="Escalate this complaint to the escalation team?">Escalate</button>
+            </form>
+        }
+        @if (c.Status is ComplaintStatus.InProgress or ComplaintStatus.PendingCustomer or ComplaintStatus.Escalated)
+        {
+            <form asp-action="Resolve" asp-route-id="@c.ComplaintId" method="post" class="stack">
+                <label>Outcome
+                    <select name="outcome">@foreach (var o in Enum.GetValues<OutcomeKind>()) { <option value="@o">@o</option> }</select></label>
+                <label>Resolution summary<textarea name="summary" rows="3" required maxlength="2000"></textarea></label>
+                <button class="btn btn-sm btn-ok">Resolve</button>
+            </form>
+        }
+    </section>
+    <section class="card">
+        <h3>Classification</h3>
+        <form asp-action="Reclassify" asp-route-id="@c.ComplaintId" method="post" class="stack">
+            <label>Category
+                <select name="categoryId"><option value="">(unchanged)</option>@foreach (var cat in Model.Categories) { <option value="@cat.CategoryId" selected="@(cat.CategoryId == c.CategoryId)">@cat.Name</option> }</select></label>
+            <label>Priority
+                <select name="priority">@foreach (var p in Enum.GetValues<ComplaintPriority>()) { <option value="@p" selected="@(p == c.Priority)">@p</option> }</select></label>
+            <button class="btn btn-sm">Save &amp; re-route</button>
+        </form>
+    </section>
+}
+    <section class="card">
+        <h3>AI assistant</h3>
+        @if (!Model.AiConfigured) { <p class="muted">Qwen is not configured (set <code>Qwen__ApiKey</code>).</p> }
+        else if (open && Model.CanAct)
+        {
+            <div class="row wrap">
+                <form asp-action="Analyze" asp-route-id="@c.ComplaintId" method="post"><button class="btn btn-sm" data-busy="Analysing…">Analyse (category, sentiment, priority)</button></form>
+                <form asp-action="DraftResponse" asp-route-id="@c.ComplaintId" method="post"><button class="btn btn-sm" data-busy="Drafting…">Draft reply &amp; resolution path</button></form>
+            </div>
+            <p class="muted small">Results are suggestions: a supervisor must approve them before they take effect.</p>
+        }
+        @foreach (var s in Model.Suggestions)
+        {
+            @if (Model.IsManager) { <partial name="_SuggestionReview" model="s" view-data="@(new ViewDataDictionary(ViewData) { { "Categories", Model.Categories }, { "ReturnTo", Url.Action("Details", new { id = c.ComplaintId }) } })" /> }
+            else
+            {
+                <div class="sug"><div class="sug-head"><span class="chip">@s.Type.Pretty()</span><span class="chip chip-approved">approved</span></div>
+                    @if (s.Type != SuggestionType.Analysis) { <div class="pre">@s.EffectiveContent</div> }</div>
+            }
+        }
+        @if (!Model.Suggestions.Any()) { <p class="muted">No AI suggestions yet.</p> }
+    </section>
+</div>
+</div>
+@section Scripts { <script src="~/js/complaint.js" asp-append-version="true"></script> }

@@ -1,0 +1,48 @@
+@model TrackViewModel
+@{ ViewData["Title"] = "Track a complaint"; var c = Model.Complaint; }
+<div class="card narrow-lg">
+    <h2>Track your complaint</h2>
+    <form asp-controller="Public" asp-action="Track" method="post" class="grid3 form-inline">
+        <label>Tracking number <input asp-for="TrackingNumber" placeholder="CMP-100001" maxlength="20" required /></label>
+        <label>Email <input asp-for="Email" type="email" required /></label>
+        <div class="end"><button class="btn btn-primary">Look up</button></div>
+    </form>
+    <div asp-validation-summary="All" class="alert alert-err"></div>
+    @if (Model.NotFound) { <div class="alert alert-err">We could not find a complaint with that tracking number and email.</div> }
+</div>
+@if (c != null)
+{
+    <div class="card narrow-lg">
+        <div class="row between">
+            <div><div class="muted">@c.TrackingNumber</div><h2>@c.Subject</h2></div>
+            <partial name="_StatusBadge" model="c.Status" />
+        </div>
+        <p class="muted">Received @c.CreatedAt.Utc() · last update @c.UpdatedAt.Utc()</p>
+        @if (!string.IsNullOrEmpty(c.ResolutionSummary)) { <div class="alert alert-ok"><strong>Outcome:</strong> @c.ResolutionSummary</div> }
+        <h3>Conversation</h3>
+        <partial name="_Timeline" model="Model.Timeline" />
+
+        @if (c.Status != ComplaintStatus.Closed)
+        {
+            <form asp-controller="Public" asp-action="Reply" method="post" class="stack">
+                <input type="hidden" asp-for="TrackingNumber" /><input type="hidden" asp-for="Email" />
+                <label>Add a message <textarea asp-for="ReplyBody" rows="3" maxlength="4000"></textarea></label>
+                <button class="btn">Send message</button>
+            </form>
+        }
+        @if ((c.Status == ComplaintStatus.Resolved || c.Status == ComplaintStatus.Closed) && c.SatisfactionRating == null)
+        {
+            <form asp-controller="Public" asp-action="Rate" method="post" class="stack rate">
+                <input type="hidden" asp-for="TrackingNumber" /><input type="hidden" asp-for="Email" />
+                <h3>How satisfied are you with the outcome?</h3>
+                <div class="row">
+                    @for (var i = 1; i <= 5; i++) { <label class="radio"><input type="radio" name="Rating" value="@i" required /> @i</label> }
+                    <span class="muted">1 = very unhappy, 5 = very happy</span>
+                </div>
+                <label>Comment (optional)<input asp-for="RatingComment" maxlength="500" /></label>
+                <button class="btn btn-primary">Send feedback</button>
+            </form>
+        }
+        else if (c.SatisfactionRating != null) { <p class="muted">You rated this outcome @c.SatisfactionRating / 5. Thank you.</p> }
+    </div>
+}

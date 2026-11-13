@@ -1,0 +1,23 @@
+@model UserEditViewModel
+@{ ViewData["Title"] = Model.UserId == null ? "New user" : "Edit user"; }
+<div class="card narrow-lg">
+    <form asp-action="Save" method="post" class="stack">
+        <div asp-validation-summary="All" class="alert alert-err"></div>
+        <input type="hidden" asp-for="UserId" />
+        <div class="grid2">
+            <label>Username
+                @if (Model.UserId == null) { <input asp-for="Username" maxlength="60" required /> }
+                else { <input asp-for="Username" readonly /> }</label>
+            <label>Display name <input asp-for="DisplayName" maxlength="120" required /></label>
+        </div>
+        <label>Email <input asp-for="Email" type="email" maxlength="256" required /></label>
+        <div class="grid2">
+            <label>Role <select asp-for="RoleId" asp-items="@(Model.Roles.Select(r => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(r.Name, r.RoleId.ToString())))"></select></label>
+            <label>Team <select asp-for="TeamId"><option value="">- none -</option>@foreach (var t in Model.Teams) { <option value="@t.TeamId" selected="@(t.TeamId == Model.TeamId)">@t.Name</option> }</select></label>
+        </div>
+        <label>@(Model.UserId == null ? "Password" : "New password (leave blank to keep)") <input asp-for="Password" autocomplete="new-password" /></label>
+        <p class="muted small">At least 10 characters with upper case, lower case and a digit.</p>
+        @if (Model.UserId != null) { <label class="check"><input asp-for="IsActive" /> Account is active</label> }
+        <div class="row"><button class="btn btn-primary">Save</button><a class="btn btn-ghost" asp-action="Index">Cancel</a></div>
+    </form>
+</div>

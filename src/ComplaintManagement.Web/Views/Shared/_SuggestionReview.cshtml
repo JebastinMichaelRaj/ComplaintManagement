@@ -1,0 +1,68 @@
+@using System.Text.Json
+@using ComplaintManagement.Web.Services.Qwen
+@model AiSuggestion
+@{
+    var categories = ViewData["Categories"] as List<Category> ?? new();
+    var returnTo = ViewData["ReturnTo"] as string ?? "";
+    AnalysisResult? a = null;
+    if (Model.Type == SuggestionType.Analysis)
+    {
+        try { a = JsonSerializer.Deserialize<AnalysisResult>(Model.EffectiveContent, AiResponseParser.Json); } catch (JsonException) { }
+    }
+}
+<div class="sug sug-@Model.Status.ToString().ToLowerInvariant()">
+    <div class="sug-head">
+        <span class="chip">@Model.Type.Pretty()</span>
+        <span class="chip chip-@Model.Status.ToString().ToLowerInvariant()">@Model.Status</span>
+        @if (Model.Confidence != null) { <span class="muted">confidence @((Model.Confidence.Value * 100).ToString("0"))%</span> }
+        @if (Model.EditedContent != null) { <span class="chip chip-edited">edited by reviewer</span> }
+        <span class="muted">@Model.PromptVersion · @Model.CreatedAt.Utc()</span>
+    </div>
+
+    @if (Model.Status == SuggestionStatus.Pending)
+    {
+        <form asp-controller="AiSuggestions" asp-action="Review" method="post" class="stack">
+            <input type="hidden" name="SuggestionId" value="@Model.SuggestionId" />
+            <input type="hidden" name="returnTo" value="@returnTo" />
+            @if (a != null)
+            {
+                <p><strong>Summary:</strong> @a.Summary</p>
+                <p class="muted"><strong>Why:</strong> @a.Rationale</p>
+                <div class="grid3">
+                    <label>Category
+                        <select name="EditedCategoryId">
+                            @foreach (var c in categories) { <option value="@c.CategoryId" selected="@(c.CategoryId == a.CategoryId)">@c.Name</option> }
+                        </select></label>
+                    <label>Priority
+                        <select name="EditedPriority">
+                            @foreach (var p in Enum.GetValues<ComplaintPriority>()) { <option value="@p" selected="@(p == a.Priority)">@p</option> }
+                        </select></label>
+                    <label>Sentiment
+                        <select name="EditedSentiment">
+                            @foreach (var s in Enum.GetValues<SentimentKind>()) { <option value="@s" selected="@(s == a.Sentiment)">@s</option> }
+                        </select></label>
+                </div>
+            }
+            else
+            {
+                <label>Text (edit before approving if needed)
+                    <textarea name="EditedContent" rows="@(Model.Type == SuggestionType.Response ? 8 : 5)" maxlength="3800">@Model.Content</textarea></label>
+            }
+            <label>Review note (optional)<input type="text" name="Note" maxlength="500" /></label>
+            <div class="row">
+                <button class="btn btn-ok" name="Approve" value="true">Approve@(a != null ? " & apply" : "")</button>
+                <button class="btn btn-danger" name="Approve" value="false" data-confirm="Reject this suggestion?">Reject</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        @if (a != null)
+        {
+            <p><strong>@a.Category</strong> · @a.Priority · @a.Sentiment</p>
+            <p class="muted">@a.Summary</p>
+        }
+        else { <div class="pre">@Model.EffectiveContent</div> }
+        @if (Model.ReviewerName != null) { <p class="muted">Reviewed by @Model.ReviewerName @Model.ReviewedAt.Utc() @(string.IsNullOrEmpty(Model.ReviewNote) ? "" : "— " + Model.ReviewNote)</p> }
+    }
+</div>

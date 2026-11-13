@@ -1,0 +1,9 @@
+@model string
+@{ ViewData["Title"] = "Complaint received"; }
+<div class="card narrow">
+    <h2>Thank you - we have your complaint</h2>
+    <p>Your tracking number is</p>
+    <p class="tracking">@Model</p>
+    <p class="muted">Keep it safe together with your email address: you need both to check progress.</p>
+    <a class="btn btn-primary" asp-controller="Public" asp-action="Track">Track my complaint</a>
+</div>

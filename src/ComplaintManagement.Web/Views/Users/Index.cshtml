@@ -1,0 +1,13 @@
+@model List<UserAccount>
+@{ ViewData["Title"] = "Users & roles"; }
+<div class="row between"><p class="muted">Roles: <strong>Admin</strong> manages everything, <strong>Supervisor</strong> reviews AI output, assigns work and sees reports, <strong>Agent</strong> works their own complaints.</p>
+    <a class="btn btn-primary" asp-action="Create">+ New user</a></div>
+<section class="card flush"><div class="table-wrap"><table class="table">
+    <thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Team</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var u in Model)
+    {
+        <tr><td>@u.DisplayName</td><td>@u.Username</td><td>@u.Email</td><td>@u.RoleName</td><td>@(u.TeamName ?? "-")</td>
+            <td>@(u.IsActive ? "Active" : "Disabled")</td><td>@u.LastLoginAt.Utc()</td><td><a asp-action="Edit" asp-route-id="@u.UserId">Edit</a></td></tr>
+    }
+    </tbody></table></div></section>

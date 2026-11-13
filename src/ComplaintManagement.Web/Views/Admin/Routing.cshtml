@@ -1,0 +1,48 @@
+@model RoutingAdminViewModel
+@{ ViewData["Title"] = "Categories & routing"; }
+<div class="grid2">
+<section class="card">
+    <h3>Categories</h3>
+    <p class="muted small">Descriptions are sent to Qwen to help it choose a category.</p>
+    <table class="table"><thead><tr><th>Name</th><th>Description</th><th>Active</th></tr></thead><tbody>
+    @foreach (var c in Model.Categories)
+    {
+        <tr><td colspan="3">
+            <form asp-action="SaveCategory" method="post" class="inline-edit">
+                <input type="hidden" name="categoryId" value="@c.CategoryId" />
+                <input name="name" value="@c.Name" maxlength="80" required />
+                <input name="description" value="@c.Description" maxlength="300" />
+                <label class="check"><input type="checkbox" name="isActive" value="true" checked="@c.IsActive" /> active</label>
+                <button class="btn btn-sm">Save</button>
+            </form></td></tr>
+    }
+    </tbody></table>
+    <form asp-action="SaveCategory" method="post" class="stack">
+        <h4>Add category</h4>
+        <label>Name <input name="name" maxlength="80" required /></label>
+        <label>Description <input name="description" maxlength="300" /></label>
+        <button class="btn btn-primary btn-sm">Add</button>
+    </form>
+</section>
+<section class="card">
+    <h3>Routing rules</h3>
+    <p class="muted small">Winner = highest "from priority" the complaint reaches; a category-specific rule beats a wildcard at the same level.</p>
+    <table class="table"><thead><tr><th>Category</th><th>From priority</th><th>Team</th><th>SLA</th><th>Active</th><th></th></tr></thead><tbody>
+    @foreach (var r in Model.Rules)
+    {
+        <tr><td>@(r.CategoryName ?? "Any")</td><td>@((ComplaintPriority)r.MinPriority)</td><td>@r.TeamName</td><td>@r.SlaHours h</td><td>@(r.IsActive ? "yes" : "no")</td>
+            <td><form asp-action="DeleteRule" asp-route-id="@r.RuleId" method="post"><button class="btn btn-sm btn-danger" data-confirm="Delete this rule?">Delete</button></form></td></tr>
+    }
+    </tbody></table>
+    <form asp-action="SaveRule" method="post" class="stack">
+        <h4>Add rule</h4>
+        <div class="grid2">
+            <label>Category <select name="categoryId"><option value="">Any (wildcard)</option>@foreach (var c in Model.Categories.Where(x => x.IsActive)) { <option value="@c.CategoryId">@c.Name</option> }</select></label>
+            <label>From priority <select name="minPriority">@foreach (var p in Enum.GetValues<ComplaintPriority>()) { <option value="@p">@p</option> }</select></label>
+            <label>Team <select name="teamId">@foreach (var t in Model.Teams) { <option value="@t.TeamId">@t.Name</option> }</select></label>
+            <label>SLA hours <input type="number" name="slaHours" value="48" min="1" max="2160" required /></label>
+        </div>
+        <button class="btn btn-primary btn-sm">Add rule</button>
+    </form>
+</section>
+</div>
